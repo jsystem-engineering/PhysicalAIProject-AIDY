@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+    <title>로봇팔 3D 제어</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        html,
+        body,
+        #app {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+        }
+
+        body {
+            overflow: hidden;
+            font-family: Arial, sans-serif;
+            background: #eef2f7;
+        }
+
+        #app {
+            display: grid;
+            grid-template-columns: 1fr 340px;
+        }
+
+        #viewer {
+            min-width: 0;
+            height: 100%;
+        }
+
+        #panel {
+            overflow-y: auto;
+            padding: 20px;
+            background: white;
+            border-left: 1px solid #d8dee8;
+        }
+
+        h1 {
+            margin: 0 0 8px;
+            font-size: 23px;
+        }
+
+        .description {
+            margin: 0 0 20px;
+            color: #6b7280;
+            font-size: 13px;
+        }
+
+        .joint {
+            margin-bottom: 17px;
+            padding-bottom: 14px;
+            border-bottom: 1px solid #eceff3;
+        }
+
+        .joint-title {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 7px;
+            font-weight: bold;
+        }
+
+        .value {
+            color: #1468b3;
+        }
+
+        input[type="range"] {
+            width: 100%;
+        }
+
+        button {
+            width: 100%;
+            height: 44px;
+            margin-top: 10px;
+            border: 0;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        #home {
+            background: #e7ecf3;
+        }
+
+        #send {
+            background: #147bd1;
+            color: white;
+        }
+
+        #status {
+            margin-top: 13px;
+            padding: 10px;
+            border-radius: 8px;
+            background: #f3f5f8;
+            font-size: 12px;
+            line-height: 1.5;
+        }
+
+        @media (max-width: 800px) {
+            #app {
+                grid-template-columns: 1fr;
+                grid-template-rows: 55% 45%;
+            }
+
+            #panel {
+                border-top: 1px solid #d8dee8;
+                border-left: 0;
+            }
+        }
+    </style>
+  <script type="module" crossorigin src="/assets/index-95ssaOQa.js"></script>
+</head>
+
+<body>
+    <main id="app">
+        <section id="viewer"></section>
+
+        <aside id="panel">
+            <h1>로봇팔 3D 제어</h1>
+
+            <p class="description">
+                먼저 3D 자세를 확인하고 동작 전송을 누르세요.
+            </p>
+
+            <div id="joints"></div>
+
+            <button id="home" type="button">
+                기본 자세
+            </button>
+
+            <button id="send" type="button">
+                동작 전송
+            </button>
+
+            <div id="status">
+                아직 실제 로봇에 전송하지 않았습니다.
+            </div>
+        </aside>
+    </main>
+
+</body>
+</html>

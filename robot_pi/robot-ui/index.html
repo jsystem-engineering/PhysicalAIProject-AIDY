@@ -1,0 +1,1278 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>로봇팔 3D 제어</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            overflow: hidden;
+            font-family:
+                Arial,
+                "Noto Sans KR",
+                sans-serif;
+            background: #edf2f8;
+        }
+
+        #app {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 350px;
+            width: 100%;
+            height: 100%;
+        }
+
+        #viewer {
+            position: relative;
+            min-width: 0;
+            min-height: 0;
+            background:
+                radial-gradient(
+                    circle at 50% 40%,
+                    #ffffff 0%,
+                    #e6edf6 72%,
+                    #dce5f0 100%
+                );
+        }
+
+        #three-container {
+            width: 100%;
+            height: 100%;
+        }
+
+        #viewer-message {
+            position: absolute;
+            top: 16px;
+            left: 16px;
+            z-index: 10;
+            padding: 9px 13px;
+            border-radius: 9px;
+            background: rgba(28, 39, 55, 0.88);
+            color: white;
+            font-size: 13px;
+            pointer-events: none;
+        }
+
+        #panel {
+            overflow-y: auto;
+            padding: 20px;
+            border-left: 1px solid #d5dde8;
+            background: #ffffff;
+        }
+
+        h1 {
+            margin: 0 0 6px;
+            color: #142033;
+            font-size: 23px;
+        }
+
+        .description {
+            margin: 0 0 16px;
+            color: #677386;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        #connection {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 20px;
+            padding: 11px 12px;
+            border-radius: 9px;
+            background: #eef3f8;
+            color: #536174;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        #connection.success {
+            background: #eaf8ef;
+            color: #18753e;
+        }
+
+        #connection.error {
+            background: #fff0f0;
+            color: #b82c2c;
+        }
+
+        .dot {
+            width: 10px;
+            height: 10px;
+            flex: 0 0 auto;
+            border-radius: 50%;
+            background: #8390a2;
+        }
+
+        #connection.success .dot {
+            background: #22b35e;
+        }
+
+        #connection.error .dot {
+            background: #e33838;
+        }
+
+        .joint {
+            margin-bottom: 15px;
+            padding-bottom: 13px;
+            border-bottom: 1px solid #edf0f4;
+        }
+
+        .joint-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 7px;
+        }
+
+        .joint-name {
+            color: #253146;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        .joint-value {
+            min-width: 56px;
+            padding: 4px 7px;
+            border-radius: 7px;
+            background: #eaf2ff;
+            color: #175db8;
+            font-size: 14px;
+            font-weight: bold;
+            text-align: center;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            margin: 0;
+            cursor: pointer;
+            accent-color: #147bd1;
+        }
+
+        .range-label {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 4px;
+            color: #98a2b1;
+            font-size: 11px;
+        }
+
+        .live-box {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            margin: 17px 0;
+            padding: 11px;
+            border-radius: 9px;
+            background: #f3f6fa;
+            color: #374358;
+            font-size: 13px;
+        }
+
+        .live-box input {
+            width: 18px;
+            height: 18px;
+        }
+
+        .buttons {
+            display: grid;
+            grid-template-columns: 1fr 1.25fr;
+            gap: 9px;
+        }
+
+        button {
+            min-height: 44px;
+            border: 0;
+            border-radius: 9px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        button:disabled {
+            cursor: not-allowed;
+            opacity: 0.55;
+        }
+
+        #home-button {
+            background: #e8edf4;
+            color: #2e3b50;
+        }
+
+        #send-button {
+            background: #147bd1;
+            color: #ffffff;
+        }
+
+        #status {
+            min-height: 55px;
+            margin-top: 13px;
+            padding: 11px;
+            border-radius: 9px;
+            background: #f4f6f9;
+            color: #5b6676;
+            font-size: 12px;
+            line-height: 1.5;
+            word-break: break-all;
+        }
+
+        .notice {
+            margin-top: 12px;
+            color: #8a4e00;
+            font-size: 11px;
+            line-height: 1.5;
+        }
+
+        @media (max-width: 850px) {
+            #app {
+                grid-template-columns: 1fr;
+                grid-template-rows: 55% 45%;
+            }
+
+            #panel {
+                border-top: 1px solid #d5dde8;
+                border-left: 0;
+            }
+        }
+    </style>
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.185.1/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.185.1/examples/jsm/"
+        }
+    }
+    </script>
+</head>
+
+<body>
+    <main id="app">
+        <section id="viewer">
+            <div id="three-container"></div>
+
+            <div id="viewer-message">
+                마우스 드래그: 회전 · 휠: 확대/축소
+            </div>
+        </section>
+
+        <aside id="panel">
+            <h1>로봇팔 3D 제어</h1>
+
+            <p class="description">
+                3D 자세를 확인한 다음 기존 Node-RED
+                관절 제어로 전송합니다.
+            </p>
+
+            <div id="connection">
+                <span class="dot"></span>
+                <span id="connection-text">전송 대기</span>
+            </div>
+
+            <div id="joint-list"></div>
+
+            <label class="live-box">
+                <input id="live-send" type="checkbox">
+                슬라이더 조작 중 실제 로봇에 실시간 전송
+            </label>
+
+            <div class="buttons">
+                <button id="home-button" type="button">
+                    기본 자세
+                </button>
+
+                <button id="send-button" type="button">
+                    동작 전송
+                </button>
+            </div>
+
+            <div id="status">
+                실제 로봇에는 아직 명령을 전송하지 않았습니다.
+            </div>
+
+            <div class="notice">
+                처음에는 실시간 전송을 끈 상태로
+                3D 자세만 확인하세요.
+            </div>
+        </aside>
+    </main>
+
+    <script type="module">
+        import * as THREE from "three";
+
+        import {
+            OrbitControls
+        } from "three/addons/controls/OrbitControls.js";
+
+
+        /* =====================================================
+           Node-RED 설정
+        ===================================================== */
+
+        const NODE_RED_URL = "/joints";
+
+        const HOME_ANGLES = {
+            "1": 90,
+            "2": 65,
+            "3": 120,
+            "4": 80,
+            "5": 90,
+            "6": 35
+        };
+
+        /*
+         * 화면 속 관절이 반대로 움직일 때만
+         * 해당 관절의 sign을 -1로 변경한다.
+         *
+         * 이 값은 3D 화면에만 영향을 주며
+         * 실제 로봇에는 원래 각도가 전송된다.
+         */
+        const JOINT_CONFIG = {
+            "1": {
+                label: "베이스 회전",
+                min: 10,
+                max: 180,
+                zero: 90,
+                sign: 1
+            },
+            "2": {
+                label: "어깨 관절",
+                min: 10,
+                max: 180,
+                zero: 90,
+                sign: 1
+            },
+            "3": {
+                label: "팔꿈치 관절",
+                min: 10,
+                max: 180,
+                zero: 90,
+                sign: 1
+            },
+            "4": {
+                label: "손목 굽힘",
+                min: 10,
+                max: 180,
+                zero: 90,
+                sign: 1
+            },
+            "5": {
+                label: "손목 회전",
+                min: 10,
+                max: 180,
+                zero: 90,
+                sign: 1
+            },
+            "6": {
+                label: "집게",
+                min: 10,
+                max: 180
+            }
+        };
+
+        /*
+         * 집게 화면 방향이 반대라면 true로 변경한다.
+         */
+        const GRIPPER_INVERT = false;
+
+        const jointValues = {
+            ...HOME_ANGLES
+        };
+
+
+        /* =====================================================
+           HTML 요소
+        ===================================================== */
+
+        const container =
+            document.getElementById("three-container");
+
+        const jointList =
+            document.getElementById("joint-list");
+
+        const connection =
+            document.getElementById("connection");
+
+        const connectionText =
+            document.getElementById("connection-text");
+
+        const statusElement =
+            document.getElementById("status");
+
+        const liveSend =
+            document.getElementById("live-send");
+
+        const homeButton =
+            document.getElementById("home-button");
+
+        const sendButton =
+            document.getElementById("send-button");
+
+
+        /* =====================================================
+           Three.js 기본 설정
+        ===================================================== */
+
+        const scene = new THREE.Scene();
+
+        scene.background =
+            new THREE.Color(0xe9eff7);
+
+        const camera =
+            new THREE.PerspectiveCamera(
+                42,
+                1,
+                0.01,
+                20
+            );
+
+        /*
+         * URDF와 동일하게 Z축을 위 방향으로 사용한다.
+         */
+        camera.up.set(0, 0, 1);
+
+        camera.position.set(
+            0.58,
+            -0.78,
+            0.55
+        );
+
+        const renderer =
+            new THREE.WebGLRenderer({
+                antialias: true
+            });
+
+        renderer.setPixelRatio(
+            Math.min(
+                window.devicePixelRatio,
+                2
+            )
+        );
+
+        renderer.shadowMap.enabled = true;
+
+        renderer.shadowMap.type =
+            THREE.PCFSoftShadowMap;
+
+        renderer.outputColorSpace =
+            THREE.SRGBColorSpace;
+
+        container.appendChild(
+            renderer.domElement
+        );
+
+        const orbit =
+            new OrbitControls(
+                camera,
+                renderer.domElement
+            );
+
+        orbit.target.set(
+            0,
+            0,
+            0.25
+        );
+
+        orbit.enableDamping = true;
+        orbit.minDistance = 0.3;
+        orbit.maxDistance = 2.5;
+
+        orbit.update();
+
+
+        /* =====================================================
+           조명과 바닥
+        ===================================================== */
+
+        scene.add(
+            new THREE.HemisphereLight(
+                0xffffff,
+                0x607087,
+                2.3
+            )
+        );
+
+        const mainLight =
+            new THREE.DirectionalLight(
+                0xffffff,
+                3.2
+            );
+
+        mainLight.position.set(
+            1.2,
+            -1.4,
+            1.8
+        );
+
+        mainLight.castShadow = true;
+
+        scene.add(mainLight);
+
+        const subLight =
+            new THREE.DirectionalLight(
+                0xffffff,
+                1.4
+            );
+
+        subLight.position.set(
+            -1,
+            1,
+            0.8
+        );
+
+        scene.add(subLight);
+
+        const floor =
+            new THREE.Mesh(
+                new THREE.CircleGeometry(
+                    0.75,
+                    64
+                ),
+                new THREE.MeshStandardMaterial({
+                    color: 0xdce4ee,
+                    roughness: 0.95
+                })
+            );
+
+        floor.receiveShadow = true;
+
+        scene.add(floor);
+
+        const grid =
+            new THREE.GridHelper(
+                1.4,
+                14,
+                0x8795a8,
+                0xb8c2ce
+            );
+
+        /*
+         * GridHelper는 기본적으로 XZ 평면이므로
+         * XY 평면으로 회전한다.
+         */
+        grid.rotation.x =
+            Math.PI / 2;
+
+        grid.position.z = 0.001;
+
+        scene.add(grid);
+
+        const axes =
+            new THREE.AxesHelper(0.18);
+
+        axes.position.set(
+            -0.4,
+            -0.4,
+            0.005
+        );
+
+        scene.add(axes);
+
+
+        /* =====================================================
+           로봇팔 재질과 모양
+        ===================================================== */
+
+        const orangeMaterial =
+            new THREE.MeshStandardMaterial({
+                color: 0xff8500,
+                roughness: 0.42,
+                metalness: 0.12
+            });
+
+        const darkMaterial =
+            new THREE.MeshStandardMaterial({
+                color: 0x30343b,
+                roughness: 0.5,
+                metalness: 0.22
+            });
+
+        const fingerMaterial =
+            new THREE.MeshStandardMaterial({
+                color: 0xd5dae1,
+                roughness: 0.36,
+                metalness: 0.48
+            });
+
+        const jointMaterial =
+            new THREE.MeshStandardMaterial({
+                color: 0x176dc1,
+                roughness: 0.35,
+                metalness: 0.3
+            });
+
+
+        function makeCylinder(
+            radius,
+            length,
+            material
+        ) {
+            const mesh =
+                new THREE.Mesh(
+                    new THREE.CylinderGeometry(
+                        radius,
+                        radius,
+                        length,
+                        36
+                    ),
+                    material
+                );
+
+            /*
+             * CylinderGeometry는 Y축 방향이므로
+             * URDF와 같이 Z축 방향으로 회전한다.
+             */
+            mesh.rotation.x =
+                Math.PI / 2;
+
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+
+            return mesh;
+        }
+
+
+        function makeJointMarker(
+            radius = 0.026
+        ) {
+            const marker =
+                new THREE.Mesh(
+                    new THREE.SphereGeometry(
+                        radius,
+                        24,
+                        16
+                    ),
+                    jointMaterial
+                );
+
+            marker.castShadow = true;
+            marker.receiveShadow = true;
+
+            return marker;
+        }
+
+
+        /*
+         * 아래 구조와 길이는 사용자가 제공한
+         * my_6dof_robot.urdf를 기준으로 작성했다.
+         */
+
+        const robotRoot =
+            new THREE.Group();
+
+        scene.add(robotRoot);
+
+
+        // base_link
+        const base =
+            makeCylinder(
+                0.075,
+                0.09,
+                darkMaterial
+            );
+
+        base.position.z = 0.045;
+
+        robotRoot.add(base);
+
+
+        // joint1: 베이스 회전
+        const joint1 =
+            new THREE.Group();
+
+        joint1.position.set(
+            0,
+            0,
+            0.09
+        );
+
+        joint1.add(
+            makeJointMarker(0.029)
+        );
+
+        robotRoot.add(joint1);
+
+
+        // link1
+        const link1 =
+            makeCylinder(
+                0.02,
+                0.04,
+                orangeMaterial
+            );
+
+        link1.position.z = 0.02;
+
+        joint1.add(link1);
+
+
+        // joint2: 어깨
+        const joint2 =
+            new THREE.Group();
+
+        joint2.position.set(
+            0,
+            0,
+            0.04
+        );
+
+        joint2.add(
+            makeJointMarker(0.027)
+        );
+
+        joint1.add(joint2);
+
+
+        // link2
+        const link2 =
+            makeCylinder(
+                0.02,
+                0.105,
+                orangeMaterial
+            );
+
+        link2.position.z = 0.0525;
+
+        joint2.add(link2);
+
+
+        // joint3: 팔꿈치
+        const joint3 =
+            new THREE.Group();
+
+        joint3.position.set(
+            0,
+            0,
+            0.105
+        );
+
+        joint3.add(
+            makeJointMarker(0.027)
+        );
+
+        joint2.add(joint3);
+
+
+        // link3
+        const link3 =
+            makeCylinder(
+                0.02,
+                0.15,
+                orangeMaterial
+            );
+
+        link3.position.z = 0.075;
+
+        joint3.add(link3);
+
+
+        // joint4: 손목 굽힘
+        const joint4 =
+            new THREE.Group();
+
+        joint4.position.set(
+            0,
+            0,
+            0.15
+        );
+
+        joint4.add(
+            makeJointMarker(0.028)
+        );
+
+        joint3.add(joint4);
+
+
+        // link4
+        const link4 =
+            makeCylinder(
+                0.025,
+                0.045,
+                orangeMaterial
+            );
+
+        link4.position.z = 0.0225;
+
+        joint4.add(link4);
+
+
+        // joint5: 손목 회전
+        const joint5 =
+            new THREE.Group();
+
+        joint5.position.set(
+            0,
+            0,
+            0.045
+        );
+
+        joint5.add(
+            makeJointMarker(0.028)
+        );
+
+        joint4.add(joint5);
+
+
+        // link5
+        const link5 =
+            makeCylinder(
+                0.025,
+                0.03,
+                darkMaterial
+            );
+
+        link5.position.z = 0.015;
+
+        joint5.add(link5);
+
+
+        // joint6: 왼쪽 집게
+        const fingerLeftJoint =
+            new THREE.Group();
+
+        fingerLeftJoint.position.set(
+            0,
+            0.0225,
+            0.03
+        );
+
+        joint5.add(fingerLeftJoint);
+
+        const fingerLeft =
+            makeCylinder(
+                0.005,
+                0.07,
+                fingerMaterial
+            );
+
+        fingerLeft.position.z = 0.035;
+
+        fingerLeftJoint.add(fingerLeft);
+
+
+        // 오른쪽 집게
+        const fingerRightJoint =
+            new THREE.Group();
+
+        fingerRightJoint.position.set(
+            0,
+            -0.0225,
+            0.03
+        );
+
+        joint5.add(fingerRightJoint);
+
+        const fingerRight =
+            makeCylinder(
+                0.005,
+                0.07,
+                fingerMaterial
+            );
+
+        fingerRight.position.z = 0.035;
+
+        fingerRightJoint.add(
+            fingerRight
+        );
+
+
+        /* =====================================================
+           관절값을 3D 모델에 적용
+        ===================================================== */
+
+        function degreeToModelAngle(
+            jointNumber
+        ) {
+            const config =
+                JOINT_CONFIG[jointNumber];
+
+            return (
+                config.sign
+                * THREE.MathUtils.degToRad(
+                    jointValues[jointNumber]
+                    - config.zero
+                )
+            );
+        }
+
+
+        function getGripperAngle() {
+            const config =
+                JOINT_CONFIG["6"];
+
+            let ratio =
+                (
+                    jointValues["6"]
+                    - config.min
+                )
+                /
+                (
+                    config.max
+                    - config.min
+                );
+
+            ratio =
+                THREE.MathUtils.clamp(
+                    ratio,
+                    0,
+                    1
+                );
+
+            if (GRIPPER_INVERT) {
+                ratio = 1 - ratio;
+            }
+
+            return ratio * 0.5;
+        }
+
+
+        function applyModelPose() {
+            joint1.rotation.z =
+                degreeToModelAngle("1");
+
+            joint2.rotation.y =
+                degreeToModelAngle("2");
+
+            joint3.rotation.y =
+                degreeToModelAngle("3");
+
+            joint4.rotation.y =
+                degreeToModelAngle("4");
+
+            joint5.rotation.z =
+                degreeToModelAngle("5");
+
+            const gripAngle =
+                getGripperAngle();
+
+            fingerLeftJoint.rotation.x =
+                gripAngle;
+
+            fingerRightJoint.rotation.x =
+                -gripAngle;
+        }
+
+
+        /* =====================================================
+           슬라이더 생성
+        ===================================================== */
+
+        function createSliders() {
+            jointList.innerHTML = "";
+
+            for (
+                const [
+                    number,
+                    config
+                ]
+                of Object.entries(
+                    JOINT_CONFIG
+                )
+            ) {
+                const wrapper =
+                    document.createElement("div");
+
+                wrapper.className =
+                    "joint";
+
+                wrapper.innerHTML = `
+                    <div class="joint-header">
+                        <span class="joint-name">
+                            ${number}. ${config.label}
+                        </span>
+
+                        <span
+                            class="joint-value"
+                            id="value-${number}"
+                        >
+                            ${jointValues[number]}°
+                        </span>
+                    </div>
+
+                    <input
+                        id="slider-${number}"
+                        type="range"
+                        min="${config.min}"
+                        max="${config.max}"
+                        step="1"
+                        value="${jointValues[number]}"
+                    >
+
+                    <div class="range-label">
+                        <span>${config.min}°</span>
+                        <span>${config.max}°</span>
+                    </div>
+                `;
+
+                jointList.appendChild(
+                    wrapper
+                );
+
+                const slider =
+                    document.getElementById(
+                        `slider-${number}`
+                    );
+
+                const valueLabel =
+                    document.getElementById(
+                        `value-${number}`
+                    );
+
+                slider.addEventListener(
+                    "input",
+                    () => {
+                        const angle =
+                            Number(slider.value);
+
+                        jointValues[number] =
+                            angle;
+
+                        valueLabel.textContent =
+                            `${angle}°`;
+
+                        applyModelPose();
+
+                        if (liveSend.checked) {
+                            scheduleSend();
+                        }
+                    }
+                );
+            }
+        }
+
+
+        /* =====================================================
+           Node-RED 전송
+        ===================================================== */
+
+        let sendTimer = null;
+        let sending = false;
+
+
+        function setConnection(
+            type,
+            text
+        ) {
+            connection.className = type;
+            connectionText.textContent = text;
+        }
+
+
+        function scheduleSend() {
+            window.clearTimeout(
+                sendTimer
+            );
+
+            sendTimer =
+                window.setTimeout(
+                    sendToNodeRed,
+                    220
+                );
+        }
+
+
+        async function sendToNodeRed() {
+            if (sending) {
+                return;
+            }
+
+            sending = true;
+            sendButton.disabled = true;
+
+            statusElement.textContent =
+                "Node-RED로 관절값을 전송하는 중입니다.";
+
+            const safeJoints = {};
+
+            for (
+                const number
+                of Object.keys(JOINT_CONFIG)
+            ) {
+                safeJoints[number] =
+                    Math.round(
+                        Number(
+                            jointValues[number]
+                        )
+                    );
+            }
+
+            try {
+                const response =
+                    await fetch(
+                        NODE_RED_URL,
+                        {
+                            method: "POST",
+
+                            headers: {
+                                "Content-Type":
+                                    "application/json"
+                            },
+
+                            body: JSON.stringify({
+                                joints: safeJoints
+                            })
+                        }
+                    );
+
+                const responseText =
+                    await response.text();
+
+                if (!response.ok) {
+                    throw new Error(
+                        `HTTP ${response.status}: `
+                        + responseText
+                    );
+                }
+
+                setConnection(
+                    "success",
+                    "Node-RED 연결됨"
+                );
+
+                statusElement.textContent =
+                    "전송 성공: "
+                    + JSON.stringify(
+                        safeJoints
+                    );
+
+            } catch (error) {
+                console.error(error);
+
+                setConnection(
+                    "error",
+                    "Node-RED 전송 실패"
+                );
+
+                statusElement.textContent =
+                    `전송 실패: ${error.message}`;
+
+            } finally {
+                sending = false;
+                sendButton.disabled = false;
+            }
+        }
+
+
+        /* =====================================================
+           버튼
+        ===================================================== */
+
+        sendButton.addEventListener(
+            "click",
+            sendToNodeRed
+        );
+
+
+        homeButton.addEventListener(
+            "click",
+            () => {
+                for (
+                    const [
+                        number,
+                        angle
+                    ]
+                    of Object.entries(
+                        HOME_ANGLES
+                    )
+                ) {
+                    jointValues[number] =
+                        angle;
+
+                    document.getElementById(
+                        `slider-${number}`
+                    ).value = angle;
+
+                    document.getElementById(
+                        `value-${number}`
+                    ).textContent =
+                        `${angle}°`;
+                }
+
+                applyModelPose();
+
+                statusElement.textContent =
+                    "3D 모델을 기본 자세로 변경했습니다. "
+                    + "실제 로봇에 적용하려면 동작 전송을 누르세요.";
+            }
+        );
+
+
+        /* =====================================================
+           화면 크기와 렌더링
+        ===================================================== */
+
+        function resize() {
+            const width =
+                container.clientWidth;
+
+            const height =
+                container.clientHeight;
+
+            if (
+                width <= 0
+                || height <= 0
+            ) {
+                return;
+            }
+
+            camera.aspect =
+                width / height;
+
+            camera.updateProjectionMatrix();
+
+            renderer.setSize(
+                width,
+                height,
+                false
+            );
+        }
+
+
+        const resizeObserver =
+            new ResizeObserver(resize);
+
+        resizeObserver.observe(
+            container
+        );
+
+
+        function animate() {
+            orbit.update();
+
+            renderer.render(
+                scene,
+                camera
+            );
+
+            requestAnimationFrame(
+                animate
+            );
+        }
+
+
+        createSliders();
+        applyModelPose();
+        resize();
+        animate();
+
+        setConnection(
+            "",
+            "전송 대기"
+        );
+    </script>
+</body>
+</html>
