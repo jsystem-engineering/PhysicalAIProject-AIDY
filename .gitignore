@@ -14,3 +14,21 @@ __pycache__/
 *.gguf
 *.bin
 *.safetensors
+
+# 비밀 정보 (API 키)
+.env
+
+# 가상환경 / 의존성 / 빌드 결과물
+remote_demo_venv/
+node_modules/
+dist/
+
+# 백업 파일
+*.bak
+*.bak_*
+*.save
+*.save.*
+*~
+*.pyO
+*.backup.js
+backup_*/
