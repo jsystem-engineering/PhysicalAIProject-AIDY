@@ -1,6 +1,6 @@
 # Physical AI Project – AIDY
 
-A physical-AI system on Raspberry Pi: a **6-DOF robot arm** mounted on a **4-wheel mobile car**, driven by vision (YOLO), LiDAR ranging, inverse kinematics, and an LLM that turns natural-language commands into pick-up actions.
+A physical-AI system on Raspberry Pi: a **6-DOF robot arm** mounted on a **4-mechanum-wheel mobile car**, driven by vision (YOLO), LiDAR ranging, inverse kinematics, and an LLM that turns natural-language commands into pick-up actions.
 
 ## Overview
 
